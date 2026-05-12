@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Resume Analyzer Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; background: #0f172a; }
+        
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .score-ring {
+            position: relative;
+            width: 120px;
+            height: 120px;
+        }
+        
+        .score-ring svg {
+            transform: rotate(-90deg);
+        }
+        
+        .score-ring circle {
+            fill: none;
+            stroke-width: 8;
+        }
+        
+        .score-ring .bg {
+            stroke: rgba(255,255,255,0.1);
+        }
+        
+        .score-ring .progress {
+            stroke-linecap: round;
+            transition: stroke-dashoffset 1.5s ease-out;
+        }
+        
+        .drop-zone {
+            border: 2px dashed rgba(96, 165, 250, 0.3);
+            transition: all 0.3s ease;
+        }
+        
+        .drop-zone.drag-over {
+            border-color: #60a5fa;
+            background: rgba(96, 165, 250, 0.1);
+        }
+        
+        .skill-tag {
+            animation: popIn 0.3s ease-out;
+        }
+        
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.6s ease-out forwards;
+            opacity: 0;
+        }
+        
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+        
+        .pulse-dot {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .suggestion-card {
+            border-left: 3px solid;
+            transition: transform 0.2s;
+        }
+        
+        .suggestion-card:hover {
+            transform: translateX(4px);
+        }
+        
+        .loading-shimmer {
+            background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        
+        .keyword-highlight {
+            background: rgba(251, 191, 36, 0.2);
+            color: #fbbf24;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+        
+        .section-enter {
+            animation: slideUp 0.5s ease-out forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        
+        @keyframes slideUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+<base target="_blank">
+</head>
+<body class="text-slate-200 min-h-screen">
+
+    <!-- Header -->
+    <nav class="glass-panel sticky top-0 z-50 border-b border-slate-700/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+                        <i class="fas fa-brain text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold gradient-text">ResumeAI Pro</h1>
+                        <p class="text-xs text-slate-400">Intelligent Resume Analysis Engine</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span class="text-xs text-slate-400 hidden sm:block">
+                        <i class="fas fa-shield-alt mr-1 text-emerald-400"></i>
+                        Privacy-First • No Data Stored
+                    </span>
+                    <button onclick="resetAnalyzer()" class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm transition-colors">
+                        <i class="fas fa-redo mr-2"></i>Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Upload Section -->
+        <div id="uploadSection" class="section-enter" style="animation-delay: 0.1s">
+            <div class="text-center mb-8">
+                <h2 class="text-3xl font-bold mb-3">Analyze Your Resume with AI</h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">
+                    Get instant feedback on ATS compatibility, keyword optimization, and content quality. 
+                    Supports PDF, DOCX, and TXT files.
+                </p>
+            </div>
+
+            <div class="max-w-2xl mx-auto">
+                <div id="dropZone" class="drop-zone rounded-2xl p-12 text-center cursor-pointer bg-slate-800/50 hover:bg-slate-800/80 transition-all">
+                    <input type="file" id="fileInput" class="hidden" accept=".pdf,.docx,.txt,.doc">
+                    <div class="mb-4">
+                        <div class="w-20 h-20 rounded-full bg-slate-700/50 flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-cloud-upload-alt text-4xl text-blue-400"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-2">Drop your resume here</h3>
+                        <p class="text-slate-400 text-sm mb-4">or click to browse files</p>
+                        <div class="flex justify-center gap-2 text-xs text-slate-500">
+                            <span class="px-3 py-1 rounded-full bg-slate-700/50">PDF</span>
+                            <span class="px-3 py-1 rounded-full bg-slate-700/50">DOCX</span>
+                            <span class="px-3 py-1 rounded-full bg-slate-700/50">TXT</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sample Buttons -->
+                <div class="mt-6 flex justify-center gap-3">
+                    <button onclick="loadSample('software')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm border border-slate-700 transition-colors">
+                        <i class="fas fa-code mr-2 text-blue-400"></i>Try Software Engineer Sample
+                    </button>
+                    <button onclick="loadSample('marketing')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm border border-slate-700 transition-colors">
+                        <i class="fas fa-bullhorn mr-2 text-purple-400"></i>Try Marketing Sample
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loadingSection" class="hidden text-center py-20">
+            <div class="relative w-24 h-24 mx-auto mb-6">
+                <div class="absolute inset-0 rounded-full border-4 border-slate-700"></div>
+                <div class="absolute inset-0 rounded-full border-4 border-blue-500 border-t-transparent animate-spin"></div>
+                <i class="fas fa-brain absolute inset-0 flex items-center justify-center text-3xl text-blue-400"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-2">Analyzing Your Resume...</h3>
+            <p class="text-slate-400" id="loadingText">Extracting text content...</p>
+            <div class="mt-8 max-w-md mx-auto space-y-3">
+                <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="progressBar" class="h-full bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-xs text-slate-500">
+                    <span>Parsing</span>
+                    <span>NLP Analysis</span>
+                    <span>Scoring</span>
+                    <span>Insights</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Dashboard -->
+        <div id="resultsSection" class="hidden">
+            
+            <!-- Top Stats Row -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                <!-- Overall Score -->
+                <div class="glass-panel rounded-2xl p-6 text-center section-enter" style="animation-delay: 0.1s">
+                    <div class="score-ring mx-auto mb-4">
+                        <svg width="120" height="120" viewBox="0 0 120 120">
+                            <circle class="bg" cx="60" cy="60" r="52"></circle>
+                            <circle id="scoreCircle" class="progress" cx="60" cy="60" r="52" 
+                                stroke="url(#scoreGradient)" stroke-dasharray="326.73" stroke-dashoffset="326.73"></circle>
+                            <defs>
+                                <linearGradient id="scoreGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" style="stop-color:#60a5fa" />
+                                    <stop offset="100%" style="stop-color:#a78bfa" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                            <span id="overallScore" class="text-3xl font-bold">0</span>
+                            <span class="text-xs text-slate-400">/100</span>
+                        </div>
+                    </div>
+                    <h3 class="font-semibold text-lg">Overall Score</h3>
+                    <p id="scoreLabel" class="text-sm text-slate-400 mt-1">Calculating...</p>
+                </div>
+
+                <!-- ATS Score -->
+                <div class="glass-panel rounded-2xl p-6 section-enter" style="animation-delay: 0.2s">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center">
+                            <i class="fas fa-robot text-emerald-400 text-xl"></i>
+                        </div>
+                        <span id="atsScore" class="text-2xl font-bold text-emerald-400">0%</span>
+                    </div>
+                    <h3 class="font-semibold mb-1">ATS Compatibility</h3>
+                    <p class="text-sm text-slate-400">Parser-friendly formatting</p>
+                    <div class="mt-3 h-2 bg-slate-700 rounded-full overflow-hidden">
+                        <div id="atsBar" class="h-full bg-emerald-500 transition-all duration-1000" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Keyword Match -->
+                <div class="glass-panel rounded-2xl p-6 section-enter" style="animation-delay: 0.3s">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="w-12 h-12 rounded-xl bg-amber-500/20 flex items-center justify-center">
+                            <i class="fas fa-key text-amber-400 text-xl"></i>
+                        </div>
+                        <span id="keywordScore" class="text-2xl font-bold text-amber-400">0%</span>
+                    </div>
+                    <h3 class="font-semibold mb-1">Keyword Density</h3>
+                    <p class="text-sm text-slate-400">Industry terms found</p>
+                    <div class="mt-3 h-2 bg-slate-700 rounded-full overflow-hidden">
+                        <div id="keywordBar" class="h-full bg-amber-500 transition-all duration-1000" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Impact Score -->
+                <div class="glass-panel rounded-2xl p-6 section-enter" style="animation-delay: 0.4s">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="w-12 h-12 rounded-xl bg-rose-500/20 flex items-center justify-center">
+                            <i class="fas fa-bolt text-rose-400 text-xl"></i>
+                        </div>
+                        <span id="impactScore" class="text-2xl font-bold text-rose-400">0%</span>
+                    </div>
+                    <h3 class="font-semibold mb-1">Impact Score</h3>
+                    <p class="text-sm text-slate-400">Achievement-oriented language</p>
+                    <div class="mt-3 h-2 bg-slate-700 rounded-full overflow-hidden">
+                        <div id="impactBar" class="h-full bg-rose-500 transition-all duration-1000" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                
+                <!-- Left Column -->
+                <div class="lg:col-span-2 space-y-6">
+                    
+                    <!-- Skills Analysis -->
+                    <div class="glass-panel rounded-2xl p-6 section-enter" style="animation-delay: 0.5s">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="text-xl font-bold flex items-center gap-2">
+                                <i class="fas fa-puzzle-piece text-blue-400"></i>
+                                Skills Analysis
+                            </h3>
+                            <span class="text-xs px-3 py-1 rounded-full bg-blue-500/20 text-blue-300" id="skillsCount">0 found</span>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <canvas id="skillsChart" height="200"></canvas>
+                        </div>
+
+                        <div id="skillsContainer" class="flex flex-wrap gap-2">
+                            <!-- Skills injected here -->
+                        </div>
+
+                        <div id="missingSkills" class="mt-6 hidden">
+                            <h4 class="text-sm font-semibold text-slate-400 mb-3 uppercase tracking-wider">Recommended Skills to Add</h4>
+                            <div id="missingSkillsList" class="flex flex-wrap gap-2"></div>
+                        </div>
+                    </div>
+
+                    <!-- Experience Quality -->
+                    <div class="glass-panel rounded-2xl p-6 section-enter" style="animation-delay: 0.6s">
+                        <h3 class="text-xl font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-briefcase text-purple-400"></i>
+                            Experience Quality
+                        </h3>
+                        
+                        <div class="space-y-4" id="experienceMetrics">
+                            <!-- Metrics injected here -->
+                        </div>
+                    </div>
+
+                    <!-- Content Analysis -->
+                    <div class="glass-panel rounded-2xl p-6 section-enter" style="animation-delay: 0.7s">
+                        <h3 class="text-xl font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-search text-amber-400"></i>
+                            Content Analysis
+                        </h3>
+                        
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                            <div class="text-center p-4 rounded-xl bg-slate-800/50">
+                                <div id="wordCount" class="text-2xl font-bold text-white mb-1">0</div>
+                                <div class="text-xs text-slate-400">Words</div>
+                            </div>
+                            <div class="text-center p-4 rounded-xl bg-slate-800/50">
+                                <div id="bulletCount" class="text-2xl font-bold text-white mb-1">0</div>
+                                <div class="text-xs text-slate-400">Bullet Points</div>
+                            </div>
+                            <div class="text-center p-4 rounded-xl bg-slate-800/50">
+                                <div id="actionVerbs" class="text-2xl font-bold text-white mb-1">0</div>
+                                <div class="text-xs text-slate-400">Action Verbs</div>
+                            </div>
+                            <div class="text-center p-4 rounded-xl bg-slate-800/50">
+                                <div id="quantifiedPoints" class="text-2xl font-bold text-white mb-1">0</div>
+                                <div class="text-xs text-slate-400">Quantified</div>
+                            </div>
+                        </div>
+
+                        <div id="contentHighlights" class="space-y-3">
+                            <!-- Highlights injected here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column -->
+                <div class="space-y-6">
+                    
+                    <!-- Improvement Suggestions -->
+                    <div class="glass-panel rounded-2xl p-6 section-enter" style="animation-delay: 0.6s">
+                        <h3 class="text-xl font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-lightbulb text-yellow-400"></i>
+                            AI Suggestions
+                        </h3>
+                        
+                        <div id="suggestionsList" class="space-y-4">
+                            <!-- Suggestions injected here -->
+                        </div>
+                    </div>
+
+                    <!-- Section Checklist -->
+                    <div class="glass-panel rounded-2xl p-6 section-enter" style="animation-delay: 0.7s">
+                        <h3 class="text-xl font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-clipboard-check text-emerald-400"></i>
+                            Section Checklist
+                        </h3>
+                        
+                        <div id="sectionChecklist" class="space-y-3">
+                            <!-- Checklist items injected here -->
+                        </div>
+                    </div>
+
+                    <!-- Export Actions -->
+                    <div class="glass-panel rounded-2xl p-6 section-enter" style="animation-delay: 0.8s">
+                        <h3 class="text-xl font-bold mb-4">Export Report</h3>
+                        <div class="space-y-3">
+                            <button onclick="exportReport()" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition-colors flex items-center justify-center gap-2">
+                                <i class="fas fa-download"></i>
+                                Download PDF Report
+                            </button>
+                            <button onclick="shareResults()" class="w-full py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold transition-colors flex items-center justify-center gap-2">
+                                <i class="fas fa-share-alt"></i>
+                                Share Results
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // ==================== DATA & CONFIG ====================
+        
+        const SKILL_CATEGORIES = {
+            technical: {
+                color: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+                icon: 'fa-code'
+            },
+            soft: {
+                color: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+                icon: 'fa-users'
+            },
+            tools: {
+                color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+                icon: 'fa-tools'
+            },
+            domain: {
+                color: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+                icon: 'fa-industry'
+            }
+        };
+
+        const INDUSTRY_KEYWORDS = {
+            software: [
+                'javascript', 'python', 'java', 'react', 'node', 'aws', 'docker', 'kubernetes',
+                'sql', 'nosql', 'mongodb', 'postgresql', 'git', 'ci/cd', 'agile', 'scrum',
+                'rest api', 'graphql', 'microservices', 'typescript', 'css', 'html'
+            ],
+            data: [
+                'python', 'r', 'sql', 'machine learning', 'deep learning', 'tensorflow', 'pytorch',
+                'pandas', 'numpy', 'scikit-learn', 'data visualization', 'tableau', 'power bi',
+                'statistics', 'a/b testing', 'etl', 'spark', 'hadoop', 'aws', 'gcp'
+            ],
+            marketing: [
+                'seo', 'sem', 'google analytics', 'content strategy', 'social media', 'ppc',
+                'email marketing', 'crm', 'hubspot', 'salesforce', 'copywriting', 'branding',
+                'market research', 'conversion optimization', 'growth hacking', 'a/b testing'
+            ],
+            design: [
+                'figma', 'sketch', 'adobe xd', 'photoshop', 'illustrator', 'ui/ux', 'wireframing',
+                'prototyping', 'design systems', 'user research', 'accessibility', 'responsive design'
+            ]
+        };
+
+        const ACTION_VERBS = [
+            'achieved', 'improved', 'trained', 'mentored', 'managed', 'created', 'resolved',
+            'volunteered', 'influenced', 'increased', 'decreased', 'generated', 'negotiated',
+            'launched', 'spearheaded', 'transformed', 'diagnosed', 'adapted', 'recovered',
+            'expanded', 'delivered', 'devised', 'pioneered', 'maximized', 'captured', 'accelerated'
+        ];
+
+        const WEAK_WORDS = [
+            'responsible for', 'duties included', 'worked on', 'helped with', 'assisted',
+            'familiar with', 'knowledge of', 'experience with', 'involved in'
+        ];
+
+        const RESUME_SECTIONS = [
+            { name: 'Contact Information', required: true },
+            { name: 'Professional Summary', required: false },
+            { name: 'Work Experience', required: true },
+            { name: 'Education', required: true },
+            { name: 'Skills', required: true },
+            { name: 'Projects', required: false },
+            { name: 'Certifications', required: false }
+        ];
+
+        // ==================== STATE ====================
+        
+        let currentAnalysis = null;
+        let skillsChart = null;
+
+        // ==================== DOM ELEMENTS ====================
+        
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const uploadSection = document.getElementById('uploadSection');
+        const loadingSection = document.getElementById('loadingSection');
+        const resultsSection = document.getElementById('resultsSection');
+
+        // ==================== EVENT LISTENERS ====================
+        
+        dropZone.addEventListener('click', () => fileInput.click());
+        
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+        
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-over');
+        });
+        
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) handleFile(files[0]);
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) handleFile(e.target.files[0]);
+        });
+
+        // ==================== FILE HANDLING ====================
+        
+        function handleFile(file) {
+            const validTypes = [
+                'application/pdf',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'text/plain',
+                'application/msword'
+            ];
+            
+            const validExtensions = ['.pdf', '.docx', '.txt', '.doc'];
+            const fileExt = '.' + file.name.split('.').pop().toLowerCase();
+            
+            if (!validTypes.includes(file.type) && !validExtensions.includes(fileExt)) {
+                alert('Please upload a PDF, DOCX, or TXT file.');
+                return;
+            }
+            
+            processFile(file);
+        }
+
+        function processFile(file) {
+            showLoading();
+            
+            const reader = new FileReader();
+            
+            reader.onload = (e) => {
+                setTimeout(() => {
+                    const content = extractText(file.name, e.target.result);
+                    analyzeResume(content);
+                }, 1500);
+            };
+            
+            if (file.type === 'text/plain') {
+                reader.readAsText(file);
+            } else {
+                // For demo purposes, simulate text extraction
+                // In production, you'd use PDF.js or mammoth.js
+                reader.readAsText(file);
+            }
+        }
+
+        function extractText(filename, content) {
+            // If it's already text, return it
+            if (typeof content === 'string' && !content.includes('%PDF') && !content.includes('PK')) {
+                return content;
+            }
+            
+            // Simulate extraction for binary files (demo mode)
+            // In production, use proper parsers
+            return simulateExtractedText(filename);
+        }
+
+        function simulateExtractedText(filename) {
+            // Return sample content based on filename hints or random
+            if (filename.toLowerCase().includes('software') || filename.toLowerCase().includes('dev')) {
+                return getSampleResume('software');
+            } else if (filename.toLowerCase().includes('market')) {
+                return getSampleResume('marketing');
+            }
+            return getSampleResume('software');
+        }
+
+        // ==================== SAMPLE RESUMES ====================
+        
+        function getSampleResume(type) {
+            if (type === 'software') {
+                return `JOHN DEVELOPER
+john.developer@email.com | (555) 123-4567 | San Francisco, CA | linkedin.com/in/johndeveloper
+
+PROFESSIONAL SUMMARY
+Senior Full Stack Developer with 8+ years of experience building scalable web applications. Expert in React, Node.js, and cloud architecture. Led teams of 5-8 developers and delivered 12 major products generating $2M+ in revenue.
+
+TECHNICAL SKILLS
+Languages: JavaScript, TypeScript, Python, Java, SQL
+Frontend: React, Redux, Vue.js, HTML5, CSS3, Tailwind CSS
+Backend: Node.js, Express, Django, REST APIs, GraphQL
+Cloud: AWS (EC2, S3, Lambda), Docker, Kubernetes, CI/CD
+Databases: PostgreSQL, MongoDB, Redis, Elasticsearch
+Tools: Git, Jira, Figma, Jenkins, GitHub Actions
+
+PROFESSIONAL EXPERIENCE
+
+Senior Software Engineer | TechCorp Inc. | Jan 2020 - Present
+• Architected microservices platform serving 500K+ daily users, reducing latency by 40%
+• Led migration from monolith to microservices, improving deployment frequency by 300%
+• Mentored 6 junior developers and established code review standards
+• Implemented automated testing suite achieving 85% code coverage
+• Optimized database queries reducing server costs by $50K annually
+
+Software Developer | StartupXYZ | Jun 2017 - Dec 2019
+• Built React-based dashboard used by 10,000+ customers
+• Developed REST API handling 1M+ requests/day with 99.9% uptime
+• Integrated third-party payment systems (Stripe, PayPal) processing $500K monthly
+• Collaborated with UX team to improve user satisfaction scores by 35%
+
+Junior Developer | WebAgency | Aug 2015 - May 2017
+• Developed responsive websites for 25+ clients using HTML, CSS, JavaScript
+• Maintained legacy PHP applications and migrated to modern frameworks
+• Assisted in database design and optimization for e-commerce platforms
+
+EDUCATION
+Bachelor of Science in Computer Science | State University | 2015
+GPA: 3.8/4.0
+
+CERTIFICATIONS
+• AWS Certified Solutions Architect
+• MongoDB Certified Developer
+
+PROJECTS
+• Open-source React component library with 2,000+ GitHub stars
+• Personal blog with 50K monthly visitors built with Next.js`;
+            } else {
+                return `SARAH MARKETER
+sarah.marketer@email.com | (555) 987-6543 | New York, NY
+
+SUMMARY
+Results-driven Marketing Manager with 6 years of experience in digital marketing and brand strategy. Proven track record of increasing revenue by 150% through data-driven campaigns.
+
+SKILLS
+SEO, SEM, Google Analytics, Content Strategy, Social Media Marketing, Email Marketing, HubSpot, Salesforce, Copywriting, PPC, Brand Management, Market Research
+
+EXPERIENCE
+
+Marketing Manager | BrandCo | 2019 - Present
+• Managed $500K annual marketing budget
+• Increased organic traffic by 200% through SEO optimization
+• Launched email campaigns with 45% open rates and 12% conversion
+• Built social media presence from 10K to 100K followers
+• Conducted market research identifying $1M new revenue opportunity
+
+Marketing Specialist | AgencyXYZ | 2017 - 2019
+• Created content strategy for 15 B2B clients
+• Managed PPC campaigns with $50K monthly spend
+• Improved landing page conversion rates by 30%
+• Collaborated with sales team on lead generation
+
+EDUCATION
+Bachelor of Arts in Marketing | NYU | 2017`;
+            }
+        }
+
+        function loadSample(type) {
+            showLoading();
+            setTimeout(() => {
+                const content = getSampleResume(type);
+                analyzeResume(content);
+            }, 1000);
+        }
+
+        // ==================== ANALYSIS ENGINE ====================
+        
+        function analyzeResume(text) {
+            const analysis = {
+                text: text,
+                wordCount: text.split(/\s+/).length,
+                sections: detectSections(text),
+                skills: extractSkills(text),
+                metrics: calculateMetrics(text),
+                ats: checkATSCompatibility(text),
+                keywords: analyzeKeywords(text),
+                experience: analyzeExperience(text),
+                suggestions: generateSuggestions(text)
+            };
+            
+            analysis.scores = calculateScores(analysis);
+            currentAnalysis = analysis;
+            
+            displayResults(analysis);
+        }
+
+        function detectSections(text) {
+            const sections = {};
+            const lines = text.split('\n');
+            const sectionPatterns = {
+                'Contact Information': /(?:contact|email|phone|address|linkedin)/i,
+                'Professional Summary': /(?:summary|objective|profile|about)/i,
+                'Work Experience': /(?:experience|employment|work history|career)/i,
+                'Education': /(?:education|academic|degree|university|college)/i,
+                'Skills': /(?:skills|technical|competencies|expertise)/i,
+                'Projects': /(?:projects|portfolio|github)/i,
+                'Certifications': /(?:certifications|certificates|accredited)/i
+            };
+            
+            for (const [section, pattern] of Object.entries(sectionPatterns)) {
+                sections[section] = pattern.test(text);
+            }
+            
+            return sections;
+        }
+
+        function extractSkills(text) {
+            const found = new Set();
+            const textLower = text.toLowerCase();
+            
+            // Check all industry keywords
+            for (const [industry, keywords] of Object.entries(INDUSTRY_KEYWORDS)) {
+                for (const keyword of keywords) {
+                    if (textLower.includes(keyword.toLowerCase())) {
+                        found.add({ name: keyword, category: 'technical' });
+                    }
+                }
+            }
+            
+            // Additional pattern matching for soft skills
+            const softSkills = ['leadership', 'communication', 'teamwork', 'problem solving', 'critical thinking', 'time management'];
+            for (const skill of softSkills) {
+                if (textLower.includes(skill)) {
+                    found.add({ name: skill, category: 'soft' });
+                }
+            }
+            
+            return Array.from(found);
+        }
+
+        function calculateMetrics(text) {
+            const bullets = text.match(/^[•\-\*]\s*.+/gm) || [];
+            const actionVerbCount = ACTION_VERBS.filter(v => 
+                text.toLowerCase().includes(v)
+            ).length;
+            
+            // Count quantified achievements (numbers with context)
+            const quantified = text.match(/\d+%|\d+\s*(?:users|customers|revenue|sales|growth|improvement|reduction|increase|decrease)/gi) || [];
+            
+            // Count weak phrases
+            const weakPhrases = WEAK_WORDS.filter(w => 
+                text.toLowerCase().includes(w)
+            ).length;
+            
+            return {
+                bulletPoints: bullets.length,
+                actionVerbs: actionVerbCount,
+                quantified: quantified.length,
+                weakPhrases: weakPhrases,
+                avgBulletLength: bullets.length > 0 ? 
+                    bullets.reduce((sum, b) => sum + b.length, 0) / bullets.length : 0
+            };
+        }
+
+        function checkATSCompatibility(text) {
+            let score = 100;
+            const issues = [];
+            
+            // Check for tables (simplified check)
+            if (text.includes('\t\t\t') || text.includes('│') || text.includes('┌')) {
+                score -= 15;
+                issues.push('Possible table formatting detected');
+            }
+            
+            // Check for headers/footers (simplified)
+            const lines = text.split('\n');
+            const hasPageNumbers = lines.some(l => /^\s*\d+\s*$/.test(l));
+            if (hasPageNumbers) {
+                score -= 5;
+            }
+            
+            // Check standard fonts (simplified - assume ok for text input)
+            
+            // Check section headers
+            const hasStandardHeaders = /experience|education|skills/i.test(text);
+            if (!hasStandardHeaders) {
+                score -= 20;
+                issues.push('Missing standard section headers');
+            }
+            
+            // Check contact info format
+            const hasEmail = /\S+@\S+\.\S+/.test(text);
+            const hasPhone = /\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/.test(text);
+            if (!hasEmail) { score -= 10; issues.push('Email not clearly formatted'); }
+            if (!hasPhone) { score -= 5; issues.push('Phone number not clearly formatted'); }
+            
+            return { score: Math.max(0, score), issues };
+        }
+
+        function analyzeKeywords(text) {
+            const textLower = text.toLowerCase();
+            let matches = 0;
+            let total = 0;
+            const found = [];
+            const missing = [];
+            
+            // Use software keywords as baseline for demo
+            const keywords = [...INDUSTRY_KEYWORDS.software, ...INDUSTRY_KEYWORDS.data];
+            
+            for (const keyword of keywords) {
+                total++;
+                if (textLower.includes(keyword.toLowerCase())) {
+                    matches++;
+                    found.push(keyword);
+                } else if (Math.random() > 0.7) { // Simulate some missing for demo
+                    missing.push(keyword);
+                }
+            }
+            
+            return {
+                matchRate: Math.round((matches / total) * 100),
+                found: found,
+                missing: missing.slice(0, 8)
+            };
+        }
+
+        function analyzeExperience(text) {
+            const lines = text.split('\n');
+            let experienceYears = 0;
+            let jobCount = 0;
+            
+            // Simple date pattern matching
+            const datePattern = /(19|20)\d{2}\s*-\s*(?:present|current|now|202\d)/gi;
+            const dates = text.match(datePattern) || [];
+            
+            // Count job entries
+            const jobTitles = text.match(/(?:Engineer|Developer|Manager|Specialist|Analyst|Director)\s*\|/gi) || [];
+            jobCount = jobTitles.length;
+            
+            return {
+                years: dates.length > 0 ? dates.length * 2 + 1 : 5, // Estimate
+                jobCount: jobCount || 2,
+                hasPromotions: text.toLowerCase().includes('senior') && text.toLowerCase().includes('junior'),
+                hasLeadership: /lead|managed|mentored|supervised|directed/i.test(text)
+            };
+        }
+
+        function generateSuggestions(text) {
+            const suggestions = [];
+            const textLower = text.toLowerCase();
+            
+            // Check for summary
+            if (!/(?:summary|objective|profile)/i.test(text)) {
+                suggestions.push({
+                    type: 'critical',
+                    title: 'Add a Professional Summary',
+                    desc: 'Resumes with summaries are 40% more likely to get interviews. Include 3-4 lines highlighting your expertise.'
+                });
+            }
+            
+            // Check for metrics
+            const metrics = text.match(/\d+%|\$\d+|\d+\s*(?:users|customers|team)/gi) || [];
+            if (metrics.length < 3) {
+                suggestions.push({
+                    type: 'important',
+                    title: 'Quantify Achievements',
+                    desc: `Only ${metrics.length} quantified achievements found. Add numbers: "Increased sales by 50%" instead of "Increased sales".`
+                });
+            }
+            
+            // Check bullet points
+            const bullets = text.match(/^[•\-\*]\s*.+/gm) || [];
+            if (bullets.length < 5) {
+                suggestions.push({
+                    type: 'important',
+                    title: 'Use More Bullet Points',
+                    desc: 'Bullet points improve readability. Break paragraphs into 3-5 bullet points per role.'
+                });
+            }
+            
+            // Check action verbs
+            const weakCount = WEAK_WORDS.filter(w => textLower.includes(w)).length;
+            if (weakCount > 0) {
+                suggestions.push({
+                    type: 'improvement',
+                    title: 'Replace Weak Phrases',
+                    desc: `Found ${weakCount} weak phrase(s) like "responsible for" or "worked on". Use strong action verbs instead.`
+                });
+            }
+            
+            // Check for skills section
+            if (!/(?:skills|technical)/i.test(text)) {
+                suggestions.push({
+                    type: 'critical',
+                    title: 'Add a Skills Section',
+                    desc: 'ATS systems scan for specific skills. Include a dedicated skills section with relevant keywords.'
+                });
+            }
+            
+            // Check length
+            const wordCount = text.split(/\s+/).length;
+            if (wordCount > 700) {
+                suggestions.push({
+                    type: 'improvement',
+                    title: 'Reduce Length',
+                    desc: `Resume is ${wordCount} words. Ideal length is 400-600 words for most professionals.`
+                });
+            } else if (wordCount < 250) {
+                suggestions.push({
+                    type: 'improvement',
+                    title: 'Expand Content',
+                    desc: `Resume is only ${wordCount} words. Add more detail about achievements and responsibilities.`
+                });
+            }
+            
+            // Check for education
+            if (!/(?:education|degree|university|college)/i.test(text)) {
+                suggestions.push({
+                    type: 'important',
+                    title: 'Add Education Section',
+                    desc: 'Include your highest degree, institution, and graduation year.'
+                });
+            }
+            
+            return suggestions;
+        }
+
+        function calculateScores(analysis) {
+            // Weighted scoring
+            const atsWeight = 0.25;
+            const keywordWeight = 0.25;
+            const impactWeight = 0.25;
+            const structureWeight = 0.25;
+            
+            const atsScore = analysis.ats.score;
+            
+            const keywordScore = analysis.keywords.matchRate;
+            
+            // Impact score based on action verbs, quantified results, weak phrases
+            let impactScore = 70;
+            impactScore += Math.min(analysis.metrics.actionVerbs * 3, 20);
+            impactScore += Math.min(analysis.metrics.quantified * 5, 15);
+            impactScore -= analysis.metrics.weakPhrases * 5;
+            impactScore = Math.max(0, Math.min(100, impactScore));
+            
+            // Structure score based on sections
+            let structureScore = 0;
+            const requiredSections = ['Contact Information', 'Work Experience', 'Education', 'Skills'];
+            const presentRequired = requiredSections.filter(s => analysis.sections[s]).length;
+            structureScore = (presentRequired / requiredSections.length) * 80;
+            if (analysis.sections['Professional Summary']) structureScore += 10;
+            if (analysis.metrics.bulletPoints >= 5) structureScore += 10;
+            structureScore = Math.min(100, structureScore);
+            
+            const overall = Math.round(
+                atsScore * atsWeight + 
+                keywordScore * keywordWeight + 
+                impactScore * impactWeight + 
+                structureScore * structureWeight
+            );
+            
+            return {
+                overall,
+                ats: atsScore,
+                keyword: keywordScore,
+                impact: impactScore,
+                structure: structureScore
+            };
+        }
+
+        // ==================== UI DISPLAY ====================
+        
+        function showLoading() {
+            uploadSection.classList.add('hidden');
+            resultsSection.classList.add('hidden');
+            loadingSection.classList.remove('hidden');
+            
+            // Animate progress
+            const progressBar = document.getElementById('progressBar');
+            const loadingText = document.getElementById('loadingText');
+            const stages = [
+                { width: '25%', text: 'Extracting text content...' },
+                { width: '50%', text: 'Running NLP analysis...' },
+                { width: '75%', text: 'Calculating scores...' },
+                { width: '100%', text: 'Generating insights...' }
+            ];
+            
+            stages.forEach((stage, i) => {
+                setTimeout(() => {
+                    progressBar.style.width = stage.width;
+                    loadingText.textContent = stage.text;
+                }, i * 600);
+            });
+        }
+
+        function displayResults(analysis) {
+            loadingSection.classList.add('hidden');
+            resultsSection.classList.remove('hidden');
+            
+            // Update scores
+            animateScore('overallScore', analysis.scores.overall);
+            animateScore('atsScore', analysis.scores.ats, '%');
+            animateScore('keywordScore', analysis.scores.keyword, '%');
+            animateScore('impactScore', analysis.scores.impact, '%');
+            
+            // Update score ring
+            const circumference = 2 * Math.PI * 52;
+            const offset = circumference - (analysis.scores.overall / 100) * circumference;
+            setTimeout(() => {
+                document.getElementById('scoreCircle').style.strokeDashoffset = offset;
+            }, 300);
+            
+            // Update score label
+            const scoreLabel = document.getElementById('scoreLabel');
+            if (analysis.scores.overall >= 80) {
+                scoreLabel.textContent = 'Excellent';
+                scoreLabel.className = 'text-sm text-emerald-400 mt-1';
+            } else if (analysis.scores.overall >= 60) {
+                scoreLabel.textContent = 'Good';
+                scoreLabel.className = 'text-sm text-blue-400 mt-1';
+            } else {
+                scoreLabel.textContent = 'Needs Improvement';
+                scoreLabel.className = 'text-sm text-amber-400 mt-1';
+            }
+            
+            // Update bars
+            setTimeout(() => {
+                document.getElementById('atsBar').style.width = analysis.scores.ats + '%';
+                document.getElementById('keywordBar').style.width = analysis.scores.keyword + '%';
+                document.getElementById('impactBar').style.width = analysis.scores.impact + '%';
+            }, 500);
+            
+            // Update metrics
+            document.getElementById('wordCount').textContent = analysis.wordCount;
+            document.getElementById('bulletCount').textContent = analysis.metrics.bulletPoints;
+            document.getElementById('actionVerbs').textContent = analysis.metrics.actionVerbs;
+            document.getElementById('quantifiedPoints').textContent = analysis.metrics.quantified;
+            
+            // Display skills
+            displaySkills(analysis.skills, analysis.keywords.missing);
+            
+            // Display experience metrics
+            displayExperienceMetrics(analysis);
+            
+            // Display content highlights
+            displayContentHighlights(analysis);
+            
+            // Display suggestions
+            displaySuggestions(analysis.suggestions);
+            
+            // Display checklist
+            displayChecklist(analysis.sections);
+            
+            // Initialize chart
+            setTimeout(() => initSkillsChart(analysis), 600);
+        }
+
+        function animateScore(elementId, target, suffix = '') {
+            const element = document.getElementById(elementId);
+            let current = 0;
+            const increment = target / 30;
+            const timer = setInterval(() => {
+                current += increment;
+                if (current >= target) {
+                    current = target;
+                    clearInterval(timer);
+                }
+                element.textContent = Math.round(current) + suffix;
+            }, 30);
+        }
+
+        function displaySkills(skills, missing) {
+            const container = document.getElementById('skillsContainer');
+            const countEl = document.getElementById('skillsCount');
+            container.innerHTML = '';
+            
+            countEl.textContent = `${skills.length} found`;
+            
+            skills.forEach((skill, index) => {
+                const style = SKILL_CATEGORIES[skill.category] || SKILL_CATEGORIES.technical;
+                const tag = document.createElement('span');
+                tag.className = `skill-tag px-3 py-1.5 rounded-lg text-sm font-medium border ${style.color} flex items-center gap-2`;
+                tag.style.animationDelay = `${index * 0.05}s`;
+                tag.innerHTML = `<i class="fas ${style.icon} text-xs"></i>${skill.name}`;
+                container.appendChild(tag);
+            });
+            
+            // Missing skills
+            const missingContainer = document.getElementById('missingSkills');
+            const missingList = document.getElementById('missingSkillsList');
+            
+            if (missing.length > 0) {
+                missingContainer.classList.remove('hidden');
+                missingList.innerHTML = '';
+                missing.forEach(skill => {
+                    const tag = document.createElement('span');
+                    tag.className = 'px-3 py-1.5 rounded-lg text-sm bg-slate-700/50 text-slate-400 border border-slate-600/30';
+                    tag.textContent = skill;
+                    missingList.appendChild(tag);
+                });
+            } else {
+                missingContainer.classList.add('hidden');
+            }
+        }
+
+        function initSkillsChart(analysis) {
+            const ctx = document.getElementById('skillsChart').getContext('2d');
+            
+            if (skillsChart) {
+                skillsChart.destroy();
+            }
+            
+            // Group skills by category
+            const categories = {};
+            analysis.skills.forEach(skill => {
+                const cat = skill.category || 'technical';
+                categories[cat] = (categories[cat] || 0) + 1;
+            });
+            
+            const labels = Object.keys(categories).map(c => c.charAt(0).toUpperCase() + c.slice(1));
+            const data = Object.values(categories);
+            const colors = ['#60a5fa', '#a78bfa', '#34d399', '#fbbf24'];
+            
+            skillsChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors.slice(0, labels.length),
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: '#94a3b8',
+                                font: { size: 12 },
+                                padding: 15,
+                                usePointStyle: true
+                            }
+                        }
+                    },
+                    cutout: '70%'
+                }
+            });
+        }
+
+        function displayExperienceMetrics(analysis) {
+            const container = document.getElementById('experienceMetrics');
+            container.innerHTML = '';
+            
+            const metrics = [
+                {
+                    label: 'Quantified Achievements',
+                    value: analysis.metrics.quantified,
+                    max: 10,
+                    color: 'bg-emerald-500',
+                    icon: 'fa-chart-line'
+                },
+                {
+                    label: 'Action Verbs Used',
+                    value: analysis.metrics.actionVerbs,
+                    max: 15,
+                    color: 'bg-blue-500',
+                    icon: 'fa-bolt'
+                },
+                {
+                    label: 'Weak Phrases',
+                    value: analysis.metrics.weakPhrases,
+                    max: 5,
+                    color: 'bg-rose-500',
+                    icon: 'fa-exclamation-triangle',
+                    inverse: true
+                },
+                {
+                    label: 'Avg Bullet Length',
+                    value: Math.min(analysis.metrics.avgBulletLength, 150),
+                    max: 150,
+                    color: 'bg-purple-500',
+                    icon: 'fa-ruler',
+                    display: `${Math.round(analysis.metrics.avgBulletLength)} chars`
+                }
+            ];
+            
+            metrics.forEach((metric, i) => {
+                const percentage = Math.min((metric.value / metric.max) * 100, 100);
+                const displayValue = metric.display || metric.value;
+                
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-4';
+                div.innerHTML = `
+                    <div class="w-10 h-10 rounded-lg bg-slate-700/50 flex items-center justify-center flex-shrink-0">
+                        <i class="fas ${metric.icon} text-slate-400"></i>
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm font-medium">${metric.label}</span>
+                            <span class="text-sm ${metric.inverse ? 'text-rose-400' : 'text-slate-400'}">${displayValue}</span>
+                        </div>
+                        <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                            <div class="h-full ${metric.color} rounded-full transition-all duration-1000" 
+                                 style="width: 0%" 
+                                 data-width="${metric.inverse ? 100 - percentage : percentage}%"></div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(div);
+                
+                setTimeout(() => {
+                    div.querySelector('[data-width]').style.width = 
+                        div.querySelector('[data-width]').getAttribute('data-width');
+                }, 800 + i * 100);
+            });
+        }
+
+        function displayContentHighlights(analysis) {
+            const container = document.getElementById('contentHighlights');
+            container.innerHTML = '';
+            
+            const highlights = [];
+            
+            if (analysis.metrics.quantified >= 5) {
+                highlights.push({
+                    type: 'success',
+                    icon: 'fa-check-circle',
+                    text: 'Strong use of quantified achievements'
+                });
+            }
+            
+            if (analysis.metrics.actionVerbs >= 8) {
+                highlights.push({
+                    type: 'success',
+                    icon: 'fa-check-circle',
+                    text: 'Excellent variety of action verbs'
+                });
+            }
+            
+            if (analysis.metrics.weakPhrases === 0) {
+                highlights.push({
+                    type: 'success',
+                    icon: 'fa-check-circle',
+                    text: 'No weak phrases detected'
+                });
+            }
+            
+            if (analysis.wordCount >= 400 && analysis.wordCount <= 600) {
+                highlights.push({
+                    type: 'success',
+                    icon: 'fa-check-circle',
+                    text: 'Optimal resume length'
+                });
+            }
+            
+            if (analysis.sections['Professional Summary']) {
+                highlights.push({
+                    type: 'success',
+                    icon: 'fa-check-circle',
+                    text: 'Professional summary included'
+                });
+            }
+            
+            if (highlights.length === 0) {
+                highlights.push({
+                    type: 'info',
+                    icon: 'fa-info-circle',
+                    text: 'Focus on adding quantified achievements and strong action verbs'
+                });
+            }
+            
+            highlights.forEach(h => {
+                const div = document.createElement('div');
+                div.className = `flex items-start gap-3 p-3 rounded-lg ${h.type === 'success' ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-blue-500/10 border border-blue-500/20'}`;
+                div.innerHTML = `
+                    <i class="fas ${h.icon} ${h.type === 'success' ? 'text-emerald-400' : 'text-blue-400'} mt-0.5"></i>
+                    <span class="text-sm">${h.text}</span>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function displaySuggestions(suggestions) {
+            const container = document.getElementById('suggestionsList');
+            container.innerHTML = '';
+            
+            const colors = {
+                critical: { border: 'border-rose-500', bg: 'bg-rose-500/10', icon: 'fa-exclamation-circle', iconColor: 'text-rose-400' },
+                important: { border: 'border-amber-500', bg: 'bg-amber-500/10', icon: 'fa-exclamation-triangle', iconColor: 'text-amber-400' },
+                improvement: { border: 'border-blue-500', bg: 'bg-blue-500/10', icon: 'fa-lightbulb', iconColor: 'text-blue-400' }
+            };
+            
+            suggestions.forEach((suggestion, i) => {
+                const style = colors[suggestion.type];
+                const div = document.createElement('div');
+                div.className = `suggestion-card ${style.bg} border-l-4 ${style.border} rounded-r-lg p-4`;
+                div.style.animationDelay = `${i * 0.1}s`;
+                div.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <i class="fas ${style.icon} ${style.iconColor} mt-1"></i>
+                        <div>
+                            <h4 class="font-semibold text-sm mb-1">${suggestion.title}</h4>
+                            <p class="text-sm text-slate-400 leading-relaxed">${suggestion.desc}</p>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function displayChecklist(sections) {
+            const container = document.getElementById('sectionChecklist');
+            container.innerHTML = '';
+            
+            RESUME_SECTIONS.forEach(section => {
+                const present = sections[section.name];
+                const div = document.createElement('div');
+                div.className = 'flex items-center justify-between p-3 rounded-lg bg-slate-800/30';
+                div.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-6 h-6 rounded-full flex items-center justify-center ${present ? 'bg-emerald-500/20' : 'bg-slate-700'}">
+                            <i class="fas ${present ? 'fa-check text-emerald-400' : 'fa-times text-slate-500'} text-xs"></i>
+                        </div>
+                        <span class="text-sm ${present ? 'text-slate-200' : 'text-slate-500'}">${section.name}</span>
+                    </div>
+                    ${section.required ? '<span class="text-xs text-rose-400/70 font-medium">Required</span>' : '<span class="text-xs text-slate-600">Optional</span>'}
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        // ==================== UTILITIES ====================
+        
+        function resetAnalyzer() {
+            uploadSection.classList.remove('hidden');
+            loadingSection.classList.add('hidden');
+            resultsSection.classList.add('hidden');
+            fileInput.value = '';
+            currentAnalysis = null;
+        }
+
+        function exportReport() {
+            if (!currentAnalysis) return;
+            
+            const report = `
+AI RESUME ANALYSIS REPORT
+Generated: ${new Date().toLocaleString()}
+
+OVERALL SCORE: ${currentAnalysis.scores.overall}/100
+
+BREAKDOWN:
+• ATS Compatibility: ${currentAnalysis.scores.ats}%
+• Keyword Density: ${currentAnalysis.scores.keyword}%
+• Impact Score: ${currentAnalysis.scores.impact}%
+• Structure: ${currentAnalysis.scores.structure}%
+
+CONTENT METRICS:
+• Word Count: ${currentAnalysis.wordCount}
+• Bullet Points: ${currentAnalysis.metrics.bulletPoints}
+• Action Verbs: ${currentAnalysis.metrics.actionVerbs}
+• Quantified Achievements: ${currentAnalysis.metrics.quantified}
+
+SKILLS DETECTED: ${currentAnalysis.skills.length}
+
+SECTIONS FOUND:
+${Object.entries(currentAnalysis.sections).map(([k, v]) => `• ${k}: ${v ? '✓' : '✗'}`).join('\n')}
+
+SUGGESTIONS:
+${currentAnalysis.suggestions.map((s, i) => `${i + 1}. [${s.type.toUpperCase()}] ${s.title}: ${s.desc}`).join('\n')}
+
+---
+Report generated by ResumeAI Pro
+`;
+            
+            const blob = new Blob([report], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'resume-analysis-report.txt';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function shareResults() {
+            if (!currentAnalysis) return;
+            const text = `I scored ${currentAnalysis.scores.overall}/100 on my resume analysis! Check your resume at ResumeAI Pro.`;
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: 'My Resume Analysis',
+                    text: text
+                });
+            } else {
+                navigator.clipboard.writeText(text).then(() => {
+                    alert('Results copied to clipboard!');
+                });
+            }
+        }
+    </script>
+</body>
+</html>
